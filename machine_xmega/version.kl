@@ -1,4 +1,4 @@
-module machine_atmel
+module machine_xmega
 
 pub fn version(): i32 {
     return 1

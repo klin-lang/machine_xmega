@@ -11,7 +11,7 @@ all: emit
 
 emit: out/blink.c
 
-out/blink.c out/blink.link: blink.kl $(wildcard ../../machine_atmel/*.kl)
+out/blink.c out/blink.link: blink.kl $(wildcard ../../machine_xmega/*.kl)
 	@mkdir -p out
 	@case "$(KLIN)" in \
 	  *.dart) dart run "$(KLIN)" --emit-c blink.kl ;; \

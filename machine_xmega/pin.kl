@@ -1,6 +1,6 @@
 // ATxmega PORT Pin (MMIO). Byte registers — no hidden clock enable.
 // Addresses match ATxmega128A1U-class PORT map (avr-libc iox128a1u).
-module machine_atmel
+module machine_xmega
 
 // Port letter → index for base = 0x0600 + index * 0x20.
 // Gaps (G, L, M, N, P) omitted — not present on ATxmega128A1U.

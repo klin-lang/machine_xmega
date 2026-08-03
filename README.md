@@ -1,10 +1,15 @@
-# machine_atmel
+# machine_xmega
 
-Atmel/Microchip AVR port of a MicroPython-shaped **`machine`** API for
+**ATxmega** port of a MicroPython-shaped **`machine`** API for
 [Klin](https://github.com/klin-lang/klin).
+
+Formerly published as `machine_atmel` (repo renamed; GitHub redirects).
 
 Not a MicroPython port. No GC, no hidden heap — Pin configures ATxmega PORT
 registers explicitly via MMIO (byte `DIRSET` / `OUTSET` / …).
+
+For classic **megaAVR** (ATmega328P / 2560), see
+[`machine_avr`](https://github.com/klin-lang/machine_avr).
 
 Decision / catalog: [Klin issue 061](https://github.com/klin-lang/klin/blob/main/issues/061-micropython-machine-api.md).
 
@@ -12,10 +17,8 @@ Decision / catalog: [Klin issue 061](https://github.com/klin-lang/klin/blob/main
 
 | API | Status |
 |---|---|
-| `Pin` (`pin_out` / `pin_in`, `high` / `low` / `toggle` / `set` / `value`) | MVP (`@v0.1.0`) |
+| `Pin` (`pin_out` / `pin_in`, `high` / `low` / `toggle` / `set` / `value`) | MVP (`@v0.1.1`) |
 | `Pwm`, `Uart`, … | later |
-| megaAVR (328P/2560) | → [`machine_avr`](https://github.com/klin-lang/machine_avr) |
-| tinyAVR / AVR Dx | later (different IO) |
 
 Target family for addresses: **ATxmega128A1U**-class PORT map
 (`PORTA` @ `0x0600`, stride `0x20`). No runtime chip detect.
@@ -30,7 +33,7 @@ XMEGA-A1U Xplained LED0 = **PORTR.0** (active low).
 ## Layout
 
 ```text
-machine_atmel/           # module machine_atmel (directory package)
+machine_xmega/           # module machine_xmega (directory package)
   version.kl             # version() → 1
   pin.kl
   pin_test.kl            # skipped on import
@@ -40,7 +43,7 @@ examples/blink_xmega/    # PORTR.0 toggle (emit-c)
 ## Usage — Pin
 
 ```klin
-import "github/klin-lang/machine_atmel" machine
+import "github/klin-lang/machine_xmega" machine
 
 fn main() {
     let led = machine.pin_out(machine.Port.R, 0)
@@ -51,7 +54,7 @@ fn main() {
 ```
 
 ```sh
-klin get github/klin-lang/machine_atmel@v0.1.0
+klin get github/klin-lang/machine_xmega@v0.1.1
 ```
 
 ## Examples
@@ -68,7 +71,7 @@ Linking a flashable ELF needs your board’s startup and linker script
 ## Tests
 
 ```sh
-dart run /path/to/klin/bin/klin.dart test machine_atmel/
+dart run /path/to/klin/bin/klin.dart test machine_xmega/
 ```
 
 ## License
