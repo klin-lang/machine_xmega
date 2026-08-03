@@ -1,0 +1,14 @@
+// XMEGA-A1U Xplained: LED0 = PORTR.0 (active low).
+// Busy-wait blink via machine_atmel.Pin — tune loop for your clock.
+import "../../machine_atmel" machine
+
+fn main() {
+    let led = machine.pin_out(machine.Port.R, 0)
+    while true {
+        led.toggle()
+        let mut i: i32 = 0
+        while i < 200000 {
+            i = i + 1
+        }
+    }
+}
