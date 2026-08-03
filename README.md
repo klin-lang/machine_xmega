@@ -14,7 +14,8 @@ Decision / catalog: [Klin issue 061](https://github.com/klin-lang/klin/blob/main
 |---|---|
 | `Pin` (`pin_out` / `pin_in`, `high` / `low` / `toggle` / `set` / `value`) | MVP (`@v0.1.0`) |
 | `Pwm`, `Uart`, … | later |
-| megaAVR / tinyAVR | later (different IO map) |
+| megaAVR (328P/2560) | → [`machine_avr`](https://github.com/klin-lang/machine_avr) |
+| tinyAVR / AVR Dx | later (different IO) |
 
 Target family for addresses: **ATxmega128A1U**-class PORT map
 (`PORTA` @ `0x0600`, stride `0x20`). No runtime chip detect.
