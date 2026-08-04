@@ -1,0 +1,64 @@
+/// Shared Klin helpers for ATxmega MMIO (no i32↔u8 cast in MVP).
+module machine_xmega
+
+fn i32_to_u8(v: i32): u8 {
+    let mut n = v & 255
+    let mut out: u8 = 0
+    let mut bit: u8 = 1
+    while n > 0 {
+        if (n & 1) != 0 {
+            out = out | bit
+        }
+        n = n >> 1
+        bit = bit + bit
+    }
+    return out
+}
+
+fn u8_as_i32(v: u8): i32 {
+    let mut n: i32 = 0
+    let mut bit: i32 = 1
+    let mut x = v
+    while x != 0 {
+        if (x & 1) != 0 {
+            n = n | bit
+        }
+        x = x >> 1
+        bit = bit << 1
+    }
+    return n
+}
+
+fn u16_lo(n: i32): u8 {
+    return i32_to_u8(n & 255)
+}
+
+fn u16_hi(n: i32): u8 {
+    return i32_to_u8((n >> 8) & 255)
+}
+
+fn write_u16(lo: *mut volatile u8, hi: *mut volatile u8, v: i32) {
+    let mut x = v
+    if x < 0 {
+        x = 0
+    }
+    if x > 65535 {
+        x = 65535
+    }
+    *lo = u16_lo(x)
+    *hi = u16_hi(x)
+}
+
+fn read_u16(lo: *mut volatile u8, hi: *mut volatile u8): i32 {
+    let l = u8_as_i32(*lo)
+    let h = u8_as_i32(*hi)
+    return (h << 8) | l
+}
+
+/// Clear a PR.PRxx gate bit (1 = peripheral off).
+fn pr_clear(addr: i32, bit: i32) {
+    let r = cast(*mut volatile u8, addr)
+    let mask = i32_to_u8(bit)
+    let inv: u8 = mask ^ 255
+    *r = *r & inv
+}

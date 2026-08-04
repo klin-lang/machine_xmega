@@ -1,0 +1,12 @@
+module machine_xmega
+
+import testing
+
+fn test_i2c_baud_100k() {
+    // 32MHz / (2*100k) - 5 = 160 - 5 = 155
+    testing.assert_eq_i32(i2c_baud(32000000, 100000), 155)
+}
+
+fn test_i2c_baud_400k() {
+    testing.assert_eq_i32(i2c_baud(32000000, 400000), 35)
+}

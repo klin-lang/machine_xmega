@@ -1,0 +1,32 @@
+// ATxmega USARTC0: TX=PC3 RX=PC2 (remap=0).
+import "../../machine_xmega" machine
+
+fn main() {
+    let u = machine.uart_out(
+        machine.Port.C,
+        3,
+        machine.Port.C,
+        2,
+        0,
+        32000000,
+        115200
+    )
+    let mut msg: [6]u8
+    msg[0] = 104
+    msg[1] = 101
+    msg[2] = 108
+    msg[3] = 108
+    msg[4] = 111
+    msg[5] = 10
+    while true {
+        u.write(msg)
+        if u.any() {
+            let b = u.read_u8()
+            u.write_u8(b)
+        }
+        let mut i: i32 = 0
+        while i < 20000 {
+            i = i + 1
+        }
+    }
+}

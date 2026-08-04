@@ -1,0 +1,11 @@
+module machine_xmega
+
+import testing
+
+fn test_uart_bsel_2mhz_9600() {
+    testing.assert_eq_i32(uart_bsel(2000000, 9600), 12)
+}
+
+fn test_uart_bsel_32mhz_115200() {
+    testing.assert_eq_i32(uart_bsel(32000000, 115200), 16)
+}

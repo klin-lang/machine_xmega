@@ -1,0 +1,114 @@
+/// ATxmega USARTC0 (MMIO). 8N1. BSCALE=0: BSEL = clk/(16*baud) - 1.
+/// remap 0: TX=PC3 RX=PC2; 1: TX=PC7 RX=PC6.
+module machine_xmega
+
+pub struct Uart {
+    data: *mut volatile u8
+    status: *mut volatile u8
+    ctrlb: *mut volatile u8
+}
+
+/// Host-safe BSEL for BSCALE=0, CLK2X=0.
+fn uart_bsel(uart_clk_hz: i32, baud: i32): i32 {
+    let mut clk = uart_clk_hz
+    if clk < 1 {
+        clk = 1
+    }
+    let mut b = baud
+    if b < 1 {
+        b = 1
+    }
+    let mut bsel = clk / (16 * b) - 1
+    if bsel < 0 {
+        bsel = 0
+    }
+    if bsel > 4095 {
+        bsel = 4095
+    }
+    return bsel
+}
+
+pub fn uart_out(
+    tx_port: Port,
+    tx_num: i32,
+    rx_port: Port,
+    rx_num: i32,
+    remap: i32,
+    uart_clk_hz: i32,
+    baud: i32
+): Uart {
+    let tx = pin_out(tx_port, tx_num)
+    let rx = pin_in(rx_port, rx_num)
+    if tx.mask == 0 {
+    }
+    if rx.mask == 0 {
+    }
+    // PR.PRPC USART0 bit4
+    pr_clear(0x0073, 16)
+
+    let rm = cast(*mut volatile u8, 0x064E)
+    if remap != 0 {
+        *rm = *rm | 16
+    } else {
+        *rm = *rm & 239
+    }
+
+    let data = cast(*mut volatile u8, 0x08A0)
+    let status = cast(*mut volatile u8, 0x08A1)
+    let ctrla = cast(*mut volatile u8, 0x08A3)
+    let ctrlb = cast(*mut volatile u8, 0x08A4)
+    let ctrlc = cast(*mut volatile u8, 0x08A5)
+    let bauda = cast(*mut volatile u8, 0x08A6)
+    let baudb = cast(*mut volatile u8, 0x08A7)
+
+    let bsel = uart_bsel(uart_clk_hz, baud)
+    *bauda = u16_lo(bsel)
+    *baudb = i32_to_u8((bsel >> 8) & 15)
+    *ctrla = 0
+    // CHSIZE 8-bit
+    *ctrlc = 3
+    // RXEN|TXEN
+    *ctrlb = 24
+    *status = 0
+
+    return Uart{ data: data, status: status, ctrlb: ctrlb }
+}
+
+pub fn (u: Uart) write_u8(b: i32) {
+    // DREIF
+    while (*(u.status) & 32) == 0 {
+    }
+    *(u.data) = i32_to_u8(b & 255)
+}
+
+pub fn (u: Uart) any(): bool {
+    // RXCIF
+    return (*(u.status) & 128) != 0
+}
+
+pub fn (u: Uart) read_u8(): i32 {
+    while (*(u.status) & 128) == 0 {
+    }
+    return u8_as_i32(*(u.data))
+}
+
+pub fn (u: Uart) try_read_u8(): i32 {
+    if (*(u.status) & 128) == 0 {
+        return 0 - 1
+    }
+    return u8_as_i32(*(u.data))
+}
+
+pub fn (u: Uart) write(buf: []u8) {
+    let mut i: i32 = 0
+    while i < buf.len {
+        while (*(u.status) & 32) == 0 {
+        }
+        *(u.data) = buf[i]
+        i = i + 1
+    }
+}
+
+pub fn (u: Uart) deinit() {
+    *(u.ctrlb) = 0
+}

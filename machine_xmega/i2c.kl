@@ -1,0 +1,126 @@
+/// ATxmega TWIC master (MMIO). Pins fixed SDA=PC0 SCL=PC1.
+/// BAUD = clk/(2*freq) - 5.
+module machine_xmega
+
+pub struct I2c {
+    mctrl: *mut volatile u8
+    mstatus: *mut volatile u8
+    mdata: *mut volatile u8
+    mbaud: *mut volatile u8
+}
+
+fn i2c_baud(i2c_clk_hz: i32, freq_hz: i32): i32 {
+    let mut clk = i2c_clk_hz
+    if clk < 1 {
+        clk = 1
+    }
+    let mut f = freq_hz
+    if f < 1 {
+        f = 1
+    }
+    let mut b = clk / (2 * f) - 5
+    if b < 0 {
+        b = 0
+    }
+    if b > 255 {
+        b = 255
+    }
+    return b
+}
+
+fn i2c_wait_wif(mstatus: *mut volatile u8) {
+    while (*mstatus & 128) == 0 {
+    }
+}
+
+pub fn i2c_out(
+    sda_port: Port,
+    sda_num: i32,
+    scl_port: Port,
+    scl_num: i32,
+    i2c_clk_hz: i32,
+    freq_hz: i32
+): I2c {
+    let sda = pin_in(sda_port, sda_num)
+    let scl = pin_in(scl_port, scl_num)
+    if sda.mask == 0 {
+    }
+    if scl.mask == 0 {
+    }
+    // PR.PRPC TWI bit6
+    pr_clear(0x0073, 64)
+
+    let ctrl = cast(*mut volatile u8, 0x0480)
+    let mctrla = cast(*mut volatile u8, 0x0481)
+    let mctrlb = cast(*mut volatile u8, 0x0482)
+    let mctrlc = cast(*mut volatile u8, 0x0483)
+    let mstatus = cast(*mut volatile u8, 0x0484)
+    let mbaud = cast(*mut volatile u8, 0x0485)
+    let maddr = cast(*mut volatile u8, 0x0486)
+    let mdata = cast(*mut volatile u8, 0x0487)
+
+    *ctrl = 0
+    *mbaud = i32_to_u8(i2c_baud(i2c_clk_hz, freq_hz))
+    // MASTER ENABLE | RIEN/WIEN off — ENABLE=1 in CTRLA bit3? 
+    // CTRLA: ENABLE=bit3 (0x08), also need SMEN etc. Use 0x08.
+    *mctrla = 8
+    *mctrlb = 0
+    *mctrlc = 0
+    *mstatus = 1
+    *maddr = 0
+
+    return I2c{ mctrl: mctrlc, mstatus: mstatus, mdata: mdata, mbaud: mbaud }
+}
+
+fn i2c_start_addr(bus: I2c, addr: i32, read: i32) {
+    let a = ((addr & 127) << 1) | (read & 1)
+    // write ADDR triggers START
+    let maddr = cast(*mut volatile u8, 0x0486)
+    *maddr = i32_to_u8(a)
+    i2c_wait_wif(bus.mstatus)
+}
+
+pub fn (bus: I2c) writeto(addr: i32, buf: []u8) {
+    i2c_start_addr(bus, addr, 0)
+    let mut i: i32 = 0
+    while i < buf.len {
+        *(bus.mdata) = buf[i]
+        i2c_wait_wif(bus.mstatus)
+        i = i + 1
+    }
+    // STOP via CTRLC CMD=3? ACKACT|CMD stop = 0x03
+    *(bus.mctrl) = 3
+}
+
+pub fn (bus: I2c) readfrom_into(addr: i32, buf: []u8) {
+    let n = buf.len
+    if n < 1 {
+        return
+    }
+    i2c_start_addr(bus, addr, 1)
+    let mut i: i32 = 0
+    while i < n {
+        if i == n - 1 {
+            // NACK + STOP prepare: ACKACT=1, CMD=2 (recv) then stop
+            *(bus.mctrl) = 4
+        } else {
+            *(bus.mctrl) = 2
+        }
+        i2c_wait_wif(bus.mstatus)
+        buf[i] = *(bus.mdata)
+        i = i + 1
+    }
+    *(bus.mctrl) = 3
+}
+
+pub fn (bus: I2c) write_readfrom_into(addr: i32, w: i32, buf: []u8) {
+    i2c_start_addr(bus, addr, 0)
+    *(bus.mdata) = i32_to_u8(w & 255)
+    i2c_wait_wif(bus.mstatus)
+    bus.readfrom_into(addr, buf)
+}
+
+pub fn (bus: I2c) deinit() {
+    let mctrla = cast(*mut volatile u8, 0x0481)
+    *mctrla = 0
+}

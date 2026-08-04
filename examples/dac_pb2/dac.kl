@@ -1,0 +1,18 @@
+// ATxmega DACB CH0 on PB2 — 12-bit ramp.
+import "../../machine_xmega" machine
+
+fn main() {
+    let dac = machine.dac_out(machine.Port.B, 2, 0)
+    let mut v: i32 = 0
+    while true {
+        dac.write_u12(v)
+        v = v + 64
+        if v > 4095 {
+            v = 0
+        }
+        let mut i: i32 = 0
+        while i < 1000 {
+            i = i + 1
+        }
+    }
+}

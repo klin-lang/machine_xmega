@@ -1,0 +1,13 @@
+module machine_xmega
+
+import testing
+
+fn test_dac_u16_to_u12_edges() {
+    testing.assert_eq_i32(dac_u16_to_u12(0), 0)
+    testing.assert_eq_i32(dac_u16_to_u12(65535), 4095)
+}
+
+fn test_dac_u16_to_u12_mid() {
+    // 32768 * 4095 / 65535 = 2047
+    testing.assert_eq_i32(dac_u16_to_u12(32768), 2047)
+}

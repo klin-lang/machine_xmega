@@ -1,0 +1,17 @@
+// ATxmega ADCA CH0 on PA0.
+import "../../machine_xmega" machine
+
+fn main() {
+    let adc = machine.adc_out(machine.Port.A, 0, 0)
+    let mut v: i32 = 0
+    while true {
+        v = adc.read_u16()
+        let mut i: i32 = 0
+        while i < 20000 {
+            i = i + 1
+        }
+        if v < 0 {
+            break
+        }
+    }
+}
