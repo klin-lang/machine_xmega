@@ -1,0 +1,22 @@
+// ATxmega SPIC: SCK=PC7 MOSI=PC5 MISO=PC6 (remap=0). Soft NSS.
+import "../../machine_xmega" machine
+
+fn main() {
+    let spi = machine.spi_out(
+        machine.Port.C,
+        7,
+        machine.Port.C,
+        5,
+        machine.Port.C,
+        6,
+        0,
+        32000000,
+        1000000,
+        0
+    )
+    let mut tx: [1]u8
+    let mut rx: [1]u8
+    tx[0] = 159
+    rx[0] = 0
+    spi.write_readinto(tx, rx)
+}

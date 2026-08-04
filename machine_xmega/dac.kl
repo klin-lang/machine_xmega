@@ -1,0 +1,70 @@
+/// ATxmega DACB (MMIO). 12-bit. CH0→PB2, CH1→PB3 typically.
+module machine_xmega
+
+pub struct Dac {
+    ctrla: *mut volatile u8
+    data_l: *mut volatile u8
+    data_h: *mut volatile u8
+    ch_en: u8
+}
+
+fn dac_u16_to_u12(v: i32): i32 {
+    let mut x = v
+    if x < 0 {
+        x = 0
+    }
+    if x > 65535 {
+        x = 65535
+    }
+    return (x * 4095) / 65535
+}
+
+pub fn dac_out(port: Port, num: i32, channel: i32): Dac {
+    let p = pin_out(port, num)
+    if p.mask == 0 {
+    }
+    // PR.PRPB DAC bit2
+    pr_clear(0x0072, 4)
+
+    let ctrla = cast(*mut volatile u8, 0x0320)
+    let ctrlb = cast(*mut volatile u8, 0x0321)
+    let ctrlc = cast(*mut volatile u8, 0x0322)
+    let mut data_l = cast(*mut volatile u8, 0x0338)
+    let mut data_h = cast(*mut volatile u8, 0x0339)
+    let mut ch_en: u8 = 1
+    if channel == 1 {
+        data_l = cast(*mut volatile u8, 0x033A)
+        data_h = cast(*mut volatile u8, 0x033B)
+        ch_en = 2
+    }
+    // CTRLB CHSEL single? leave 0. CTRLC REFSEL INT1V=0 or AVCC=1
+    *ctrlb = 0
+    *ctrlc = 1
+    // ENABLE | CHxEN
+    *ctrla = 8 | ch_en
+
+    return Dac{ ctrla: ctrla, data_l: data_l, data_h: data_h, ch_en: ch_en }
+}
+
+pub fn (d: Dac) write_u12(v: i32) {
+    let mut x = v
+    if x < 0 {
+        x = 0
+    }
+    if x > 4095 {
+        x = 4095
+    }
+    write_u16(d.data_l, d.data_h, x)
+}
+
+pub fn (d: Dac) write_u16(v: i32) {
+    d.write_u12(dac_u16_to_u12(v))
+}
+
+pub fn (d: Dac) deinit() {
+    let inv: u8 = d.ch_en ^ 255
+    *(d.ctrla) = *(d.ctrla) & inv
+    if (*(d.ctrla) & 3) == 0 {
+        *(d.ctrla) = 0
+    }
+}

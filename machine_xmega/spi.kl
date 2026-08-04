@@ -1,0 +1,151 @@
+/// ATxmega SPIC master (MMIO). Soft NSS — CS is a separate `Pin`.
+/// remap 0: SCK=PC7 MOSI=PC5 MISO=PC6; 1: remapped to PC0..3 nibble.
+module machine_xmega
+
+pub struct Spi {
+    ctrl: *mut volatile u8
+    status: *mut volatile u8
+    data: *mut volatile u8
+}
+
+/// Pack (CLK2X<<2)|PRESCALER for closest rate ≤ baud.
+fn spi_rate_bits(spi_clk_hz: i32, baud_hz: i32): i32 {
+    let mut clk = spi_clk_hz
+    if clk < 1 {
+        clk = 1
+    }
+    let mut baud = baud_hz
+    if baud < 1 {
+        baud = 1
+    }
+    // DIV2 (CLK2X|DIV4), DIV4, DIV8 (CLK2X|DIV16), DIV16, DIV32, DIV64, DIV128
+    if clk / 2 <= baud {
+        return 4
+    }
+    if clk / 4 <= baud {
+        return 0
+    }
+    if clk / 8 <= baud {
+        return 5
+    }
+    if clk / 16 <= baud {
+        return 1
+    }
+    if clk / 32 <= baud {
+        return 6
+    }
+    if clk / 64 <= baud {
+        return 2
+    }
+    return 3
+}
+
+pub fn spi_out(
+    sck_port: Port,
+    sck_num: i32,
+    mosi_port: Port,
+    mosi_num: i32,
+    miso_port: Port,
+    miso_num: i32,
+    remap: i32,
+    spi_clk_hz: i32,
+    baud_hz: i32,
+    mode: i32
+): Spi {
+    let sck = pin_out(sck_port, sck_num)
+    let mosi = pin_out(mosi_port, mosi_num)
+    let miso = pin_in(miso_port, miso_num)
+    if sck.mask == 0 {
+    }
+    if mosi.mask == 0 {
+    }
+    if miso.mask == 0 {
+    }
+    // PR.PRPC SPI bit3
+    pr_clear(0x0073, 8)
+
+    let rm = cast(*mut volatile u8, 0x064E)
+    if remap != 0 {
+        *rm = *rm | 32
+    } else {
+        *rm = *rm & 223
+    }
+
+    let ctrl = cast(*mut volatile u8, 0x08C0)
+    let intctrl = cast(*mut volatile u8, 0x08C1)
+    let status = cast(*mut volatile u8, 0x08C2)
+    let data = cast(*mut volatile u8, 0x08C3)
+
+    let bits = spi_rate_bits(spi_clk_hz, baud_hz)
+    let clk2x = (bits >> 2) & 1
+    let presc = bits & 3
+    let mut m = mode
+    if m < 0 {
+        m = 0
+    }
+    if m > 3 {
+        m = 3
+    }
+    *intctrl = 0
+    // ENABLE|MASTER|MODE|PRESCALER; CLK2X in CTRL bit7? Actually CLK2X is bit7 of CTRL.
+    // CTRL: CLK2X|ENABLE|DORD|MASTER|MODE1|MODE0|PRESCALER1|PRESCALER0
+    // ENABLE=0x40, MASTER=0x10
+    *ctrl = i32_to_u8((clk2x << 7) | 64 | 16 | ((m & 3) << 2) | presc)
+    *status = 0
+
+    return Spi{ ctrl: ctrl, status: status, data: data }
+}
+
+pub fn (s: Spi) write_read_u8(b: i32): i32 {
+    *(s.data) = i32_to_u8(b & 255)
+    while (*(s.status) & 128) == 0 {
+    }
+    return u8_as_i32(*(s.data))
+}
+
+pub fn (s: Spi) write(buf: []u8) {
+    let mut i: i32 = 0
+    while i < buf.len {
+        *(s.data) = buf[i]
+        while (*(s.status) & 128) == 0 {
+        }
+        let drain = u8_as_i32(*(s.data))
+        i = i + 1 + drain * 0
+    }
+}
+
+pub fn (s: Spi) readinto(buf: []u8) {
+    let mut i: i32 = 0
+    while i < buf.len {
+        *(s.data) = 255
+        while (*(s.status) & 128) == 0 {
+        }
+        let mut tmp: [4]u8
+        let p = cast(*mut i32, &tmp[0])
+        *p = u8_as_i32(*(s.data))
+        buf[i] = tmp[0]
+        i = i + 1
+    }
+}
+
+pub fn (s: Spi) write_readinto(wbuf: []u8, rbuf: []u8) {
+    let mut n = rbuf.len
+    if wbuf.len < n {
+        n = wbuf.len
+    }
+    let mut i: i32 = 0
+    while i < n {
+        *(s.data) = wbuf[i]
+        while (*(s.status) & 128) == 0 {
+        }
+        let mut tmp: [4]u8
+        let p = cast(*mut i32, &tmp[0])
+        *p = u8_as_i32(*(s.data))
+        rbuf[i] = tmp[0]
+        i = i + 1
+    }
+}
+
+pub fn (s: Spi) deinit() {
+    *(s.ctrl) = 0
+}

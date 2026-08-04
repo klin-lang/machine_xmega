@@ -1,0 +1,29 @@
+// ATxmega: TCC0 CCA on PC0 (remap=0). tim_clk_hz example 32_000_000.
+import "../../machine_xmega" machine
+
+fn main() {
+    let pwm = machine.pwm_out(machine.Port.C, 0, 0, 1, 0, 32000000)
+    pwm.freq(1000)
+    let mut duty: i32 = 0
+    let mut up = true
+    while true {
+        pwm.duty_u16(duty)
+        if up {
+            duty = duty + 2048
+            if duty >= 65535 {
+                duty = 65535
+                up = false
+            }
+        } else {
+            duty = duty - 2048
+            if duty <= 0 {
+                duty = 0
+                up = true
+            }
+        }
+        let mut i: i32 = 0
+        while i < 20000 {
+            i = i + 1
+        }
+    }
+}

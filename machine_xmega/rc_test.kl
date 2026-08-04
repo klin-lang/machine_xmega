@@ -1,0 +1,12 @@
+module machine_xmega
+
+import testing
+
+fn test_rc_pulse_to_duty_center() {
+    testing.assert_eq_i32(rc_pulse_to_duty_u16(1500, 20000), 4915)
+}
+
+fn test_rc_pos_f32_scale() {
+    testing.assert_eq_i32(rc_pos_f32_to_100000(0.0), 0)
+    testing.assert_eq_i32(rc_pos_f32_to_100000(1.0), 100000)
+}

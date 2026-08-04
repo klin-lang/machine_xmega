@@ -1,0 +1,16 @@
+module machine_xmega
+
+import testing
+
+fn test_pwm_duty_to_cc() {
+    testing.assert_eq_i32(pwm_duty_to_cc(0, 255), 0)
+    testing.assert_eq_i32(pwm_duty_to_cc(65535, 255), 255)
+    testing.assert_eq_i32(pwm_duty_to_cc(32768, 255), 128)
+}
+
+fn test_pwm_clksel_and_top_50hz() {
+    // 32 MHz / 50 Hz → DIV1 too big; DIV8 → top = 79999? 32e6/(8*50)-1 = 79999 > 65535
+    // DIV64 → 32e6/(64*50)-1 = 9999
+    testing.assert_eq_i32(pwm_clksel(32000000, 50), 5)
+    testing.assert_eq_i32(pwm_top(32000000, 50, 5), 9999)
+}

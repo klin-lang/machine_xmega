@@ -1,0 +1,18 @@
+// ATxmega: TCC0 CCA on PC0 @ 50 Hz servo.
+import "../../machine_xmega" machine
+
+fn main() {
+    let rc = machine.rc_out(machine.Port.C, 0, 0, 1, 0, 32000000, 50, 1000, 2000)
+    let mut pos: i32 = 0
+    while true {
+        rc.out(pos, 0)
+        pos = pos + 5000
+        if pos > 100000 {
+            pos = 0
+        }
+        let mut i: i32 = 0
+        while i < 80000 {
+            i = i + 1
+        }
+    }
+}

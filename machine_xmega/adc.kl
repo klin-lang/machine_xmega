@@ -1,0 +1,91 @@
+/// ATxmega ADCA (MMIO). 12-bit single-ended CH0. Clear PR.PRPA ADC bit.
+module machine_xmega
+
+pub struct Adc {
+    ctrla: *mut volatile u8
+    ch0_ctrl: *mut volatile u8
+    ch0_mux: *mut volatile u8
+    ch0res_l: *mut volatile u8
+    ch0res_h: *mut volatile u8
+    channel: i32
+}
+
+fn adc_u12_to_u16(raw: i32): i32 {
+    let mut r = raw
+    if r < 0 {
+        r = 0
+    }
+    if r > 4095 {
+        r = 4095
+    }
+    return (r * 65535) / 4095
+}
+
+pub fn adc_out(port: Port, num: i32, channel: i32): Adc {
+    let p = pin_in(port, num)
+    if p.mask == 0 {
+    }
+    let mut ch = channel
+    if ch < 0 {
+        ch = 0
+    }
+    if ch > 15 {
+        ch = 15
+    }
+    // PR.PRPA ADC bit1
+    pr_clear(0x0071, 2)
+
+    let ctrla = cast(*mut volatile u8, 0x0200)
+    let ctrlb = cast(*mut volatile u8, 0x0201)
+    let refctrl = cast(*mut volatile u8, 0x0202)
+    let evctrl = cast(*mut volatile u8, 0x0203)
+    let presc = cast(*mut volatile u8, 0x0204)
+    let ch0res_l = cast(*mut volatile u8, 0x0210)
+    let ch0res_h = cast(*mut volatile u8, 0x0211)
+    let ch0_ctrl = cast(*mut volatile u8, 0x0220)
+    let ch0_mux = cast(*mut volatile u8, 0x0221)
+
+    // 12-bit right-adjusted
+    *ctrlb = 0
+    // INT1V / INTVCC — use INTVCC/1.6 as VREF? REFSEL INTVCC = 0x10 (common)
+    *refctrl = 16
+    *evctrl = 0
+    // DIV512 for slow safe clock
+    *presc = 7
+    // ENABLE
+    *ctrla = 1
+    // CH0: single-ended start later; INPUTMODE single-ended = 1 in CTRL bits 1:0? 
+    // CH_CTRL: START=0x80, INPUTMODE SINGLEENDED=0x01
+    *ch0_ctrl = 1
+    // MUXPOS = channel << 3
+    *ch0_mux = i32_to_u8((ch & 15) << 3)
+
+    return Adc{
+        ctrla: ctrla,
+        ch0_ctrl: ch0_ctrl,
+        ch0_mux: ch0_mux,
+        ch0res_l: ch0res_l,
+        ch0res_h: ch0res_h,
+        channel: ch
+    }
+}
+
+pub fn (a: Adc) read_u12(): i32 {
+    *(a.ch0_mux) = i32_to_u8((a.channel & 15) << 3)
+    // START | SINGLEENDED
+    *(a.ch0_ctrl) = 129
+    // wait CHIF in INTFLAGS CH0 — ADCA.INTFLAGS @ 0x0206 bit0
+    let ifr = cast(*mut volatile u8, 0x0206)
+    while (*ifr & 1) == 0 {
+    }
+    *ifr = 1
+    return read_u16(a.ch0res_l, a.ch0res_h) & 4095
+}
+
+pub fn (a: Adc) read_u16(): i32 {
+    return adc_u12_to_u16(a.read_u12())
+}
+
+pub fn (a: Adc) deinit() {
+    *(a.ctrla) = 0
+}

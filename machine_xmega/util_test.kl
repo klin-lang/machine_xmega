@@ -1,0 +1,9 @@
+module machine_xmega
+
+import testing
+
+fn test_i32_to_u8_roundtrip() {
+    testing.assert_eq_i32(u8_as_i32(i32_to_u8(0)), 0)
+    testing.assert_eq_i32(u8_as_i32(i32_to_u8(255)), 255)
+    testing.assert_eq_i32(u8_as_i32(i32_to_u8(256)), 0)
+}

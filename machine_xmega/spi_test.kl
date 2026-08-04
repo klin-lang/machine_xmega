@@ -1,0 +1,14 @@
+module machine_xmega
+
+import testing
+
+fn test_spi_rate_bits() {
+    // 32M/4 = 8M → PRESCALER DIV4
+    testing.assert_eq_i32(spi_rate_bits(32000000, 8000000), 0)
+    // 32M/2 = 16M → CLK2X|DIV4
+    testing.assert_eq_i32(spi_rate_bits(32000000, 16000000), 4)
+    // 32M/16 = 2M → DIV16
+    testing.assert_eq_i32(spi_rate_bits(32000000, 2000000), 1)
+    // 32M/32 = 1M → CLK2X|DIV64
+    testing.assert_eq_i32(spi_rate_bits(32000000, 1000000), 6)
+}

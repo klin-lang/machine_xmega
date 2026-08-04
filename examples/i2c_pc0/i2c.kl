@@ -1,0 +1,16 @@
+// ATxmega TWIC: SDA=PC0 SCL=PC1.
+import "../../machine_xmega" machine
+
+fn main() {
+    let i2c = machine.i2c_out(
+        machine.Port.C,
+        0,
+        machine.Port.C,
+        1,
+        32000000,
+        100000
+    )
+    let mut buf: [1]u8
+    buf[0] = 0
+    i2c.writeto(0x3C, buf)
+}

@@ -1,0 +1,196 @@
+/// ATxmega TCC0 PWM (MMIO). Explicit tim_clk_hz + PORTC.REMAP bit.
+/// tim=0 → TCC0. ch=1..4 → CCA..CCD. remap 0=PC0..3, 1=PC4..7.
+module machine_xmega
+
+pub struct Pwm {
+    ctrla: *mut volatile u8
+    ctrlb: *mut volatile u8
+    per_l: *mut volatile u8
+    per_h: *mut volatile u8
+    cc_l: *mut volatile u8
+    cc_h: *mut volatile u8
+    cc_en: u8
+    tim_clk_hz: i32
+}
+
+fn pwm_clksel(tim_clk_hz: i32, freq_hz: i32): i32 {
+    let mut f = freq_hz
+    if f < 1 {
+        f = 1
+    }
+    let mut clk = tim_clk_hz
+    if clk < 1 {
+        clk = 1
+    }
+    // CLKSEL: 1=DIV1,2=DIV2,3=DIV4,4=DIV8,5=DIV64,6=DIV256,7=DIV1024
+    if clk / f <= 65536 {
+        return 1
+    }
+    if clk / (2 * f) <= 65536 {
+        return 2
+    }
+    if clk / (4 * f) <= 65536 {
+        return 3
+    }
+    if clk / (8 * f) <= 65536 {
+        return 4
+    }
+    if clk / (64 * f) <= 65536 {
+        return 5
+    }
+    if clk / (256 * f) <= 65536 {
+        return 6
+    }
+    return 7
+}
+
+fn pwm_clkdiv(sel: i32): i32 {
+    if sel == 1 { return 1 }
+    if sel == 2 { return 2 }
+    if sel == 3 { return 4 }
+    if sel == 4 { return 8 }
+    if sel == 5 { return 64 }
+    if sel == 6 { return 256 }
+    return 1024
+}
+
+fn pwm_top(tim_clk_hz: i32, freq_hz: i32, sel: i32): i32 {
+    let mut f = freq_hz
+    if f < 1 {
+        f = 1
+    }
+    let div = pwm_clkdiv(sel)
+    let mut top = tim_clk_hz / (div * f) - 1
+    if top < 1 {
+        top = 1
+    }
+    if top > 65535 {
+        top = 65535
+    }
+    return top
+}
+
+fn pwm_duty_to_cc(duty: i32, top: i32): i32 {
+    let mut d = duty
+    if d < 0 {
+        d = 0
+    }
+    if d > 65535 {
+        d = 65535
+    }
+    let mut t = top
+    if t < 0 {
+        t = 0
+    }
+    let mut cc = (d * (t + 1)) / 65536
+    if cc > t {
+        cc = t
+    }
+    return cc
+}
+
+fn portc_remap(): *mut volatile u8 {
+    return cast(*mut volatile u8, 0x064E)
+}
+
+/// Configure TCC0 PWM on `port`/`num`. `tim` must be 0 (TCC0) for MVP.
+pub fn pwm_out(
+    port: Port,
+    num: i32,
+    tim: i32,
+    ch: i32,
+    remap: i32,
+    tim_clk_hz: i32
+): Pwm {
+    let pin = pin_out(port, num)
+    if pin.mask == 0 {
+    }
+    // PR.PRPC bit0 = TC0
+    pr_clear(0x0073, 1)
+
+    let mut chn = ch
+    if chn < 1 {
+        chn = 1
+    }
+    if chn > 4 {
+        chn = 4
+    }
+    let mut cc_en: u8 = 16
+    let mut cc_l = cast(*mut volatile u8, 0x0828)
+    let mut cc_h = cast(*mut volatile u8, 0x0829)
+    let mut remap_bit: u8 = 1
+    if chn == 2 {
+        cc_en = 32
+        cc_l = cast(*mut volatile u8, 0x082A)
+        cc_h = cast(*mut volatile u8, 0x082B)
+        remap_bit = 2
+    }
+    if chn == 3 {
+        cc_en = 64
+        cc_l = cast(*mut volatile u8, 0x082C)
+        cc_h = cast(*mut volatile u8, 0x082D)
+        remap_bit = 4
+    }
+    if chn == 4 {
+        cc_en = 128
+        cc_l = cast(*mut volatile u8, 0x082E)
+        cc_h = cast(*mut volatile u8, 0x082F)
+        remap_bit = 8
+    }
+
+    let rm = portc_remap()
+    if remap != 0 {
+        *rm = *rm | remap_bit
+    } else {
+        let inv: u8 = remap_bit ^ 255
+        *rm = *rm & inv
+    }
+
+    let ctrla = cast(*mut volatile u8, 0x0800)
+    let ctrlb = cast(*mut volatile u8, 0x0801)
+    let per_l = cast(*mut volatile u8, 0x0826)
+    let per_h = cast(*mut volatile u8, 0x0827)
+
+    // WGMODE singleslope | CCxEN
+    *ctrlb = cc_en | 3
+    *ctrla = 0
+
+    let _ = tim
+    let pwm = Pwm{
+        ctrla: ctrla,
+        ctrlb: ctrlb,
+        per_l: per_l,
+        per_h: per_h,
+        cc_l: cc_l,
+        cc_h: cc_h,
+        cc_en: cc_en,
+        tim_clk_hz: tim_clk_hz
+    }
+    pwm.freq(1000)
+    pwm.duty_u16(0)
+    // start DIV1; freq() sets CLKSEL
+    return pwm
+}
+
+pub fn (p: Pwm) freq(hz: i32) {
+    let mut f = hz
+    if f < 1 {
+        f = 1
+    }
+    let sel = pwm_clksel(p.tim_clk_hz, f)
+    let top = pwm_top(p.tim_clk_hz, f, sel)
+    write_u16(p.per_l, p.per_h, top)
+    *(p.ctrla) = i32_to_u8(sel)
+}
+
+pub fn (p: Pwm) duty_u16(duty: i32) {
+    let top = read_u16(p.per_l, p.per_h)
+    let cc = pwm_duty_to_cc(duty, top)
+    write_u16(p.cc_l, p.cc_h, cc)
+}
+
+pub fn (p: Pwm) deinit() {
+    let inv: u8 = p.cc_en ^ 255
+    *(p.ctrlb) = *(p.ctrlb) & inv
+    *(p.ctrla) = 0
+}
